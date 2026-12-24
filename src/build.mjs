@@ -216,7 +216,11 @@ out.insights = {
 
 function pctStr(v) { return (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(1) + '%'; }
 
-// 数据构建时间：只在这里取一次，render.mjs 直接复用，保证重复运行输出逐字节一致（CI 会比对 git diff）
-out.builtAt = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+// 数据构建时间：固定写在 data/built-at.txt 里（不在构建时取当前时间），保证在任意机器、任意时刻
+// 重跑都得到同一份 perf-data.json 与 index.html，CI 的 git diff 校验才能通过。
+const STAMP_FILE = path.join(ROOT, 'data', 'built-at.txt');
+out.builtAt = fs.existsSync(STAMP_FILE)
+  ? fs.readFileSync(STAMP_FILE, 'utf8').trim()
+  : new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 fs.writeFileSync(OUT_FILE, JSON.stringify(out));
 console.log(`\n已生成 ${path.relative(ROOT, OUT_FILE)} 与 ${CAPTURES.length} 份逐帧 CSV`);
