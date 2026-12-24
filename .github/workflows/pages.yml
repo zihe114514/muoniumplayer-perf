@@ -28,6 +28,9 @@ jobs:
           node src/render.mjs
       - name: Fail if committed page or data is stale
         run: |
+          echo "--- changed files (first 40 lines of diff):"
+          git --no-pager diff --ignore-space-at-eol --stat -- index.html data/perf-data.json data/csv
+          git --no-pager diff --ignore-space-at-eol --word-diff=porcelain -- index.html data/perf-data.json | grep -E '^[-+][^-+]' | head -40
           git diff --exit-code --ignore-space-at-eol --stat -- index.html data/perf-data.json data/csv
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
