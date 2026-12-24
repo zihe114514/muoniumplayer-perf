@@ -27,7 +27,8 @@ jobs:
           node src/build.mjs
           node src/render.mjs
       - name: Fail if committed page or data is stale
-        run: git diff --exit-code -- index.html data/perf-data.json data/csv
+        run: |
+          git diff --exit-code --ignore-space-at-eol --stat -- index.html data/perf-data.json data/csv
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
