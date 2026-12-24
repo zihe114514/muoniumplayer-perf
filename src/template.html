@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MuoniumPlayer 2.8.1+ 渲染性能对比 · OpenGL / Vulkan / DX12</title>
+<meta name="description" content="MuoniumPlayer 2.8.1+ 在 Minecraft 26.3 Fabric 下 OpenGL / Vulkan / DX12 三种渲染后端的 CapFrameX 帧时间实测数据与逐帧原始记录。">
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface-1: #ffffff; --surface-2: #f4f4f4;
+  --text-primary: #191919; --text-secondary: #666666; --text-tertiary: #8a8a8a;
+  --gridline: #e7e7e7; --axis: #c2c2c2; --hairline: rgba(11,11,11,0.10);
+  --c-gl: #257de0; --c-vk: #f47230; --c-dx: #00b894;
+  --up: #006c10; --down: #c0302f; --badge-bg: #f1f1f1;
+  --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.05);
+  --bin0: #84b9f3; --bin1: #519ced; --bin2: #257de0; --bin3: #1b64be; --bin4: #0e3d7e;
+  --ink0: #0b0b0b; --ink1: #0b0b0b; --ink2: #0b0b0b; --ink3: #ffffff; --ink4: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface-1: #191919; --surface-2: #222222;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --text-tertiary: #7a7a7a;
+    --gridline: #303030; --axis: #474747; --hairline: rgba(255,255,255,0.10);
+    --c-gl: #338ced; --c-vk: #e76624; --c-dx: #00a888;
+    --up: #53c556; --down: #eb6263; --badge-bg: #262626;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.35);
+    --bin0: #1b64be; --bin1: #338ced; --bin2: #6aabf1; --bin3: #9dc8f7; --bin4: #cce3fd;
+    --ink0: #ffffff; --ink1: #0b0b0b; --ink2: #0b0b0b; --ink3: #0b0b0b; --ink4: #0b0b0b;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface-1: #191919; --surface-2: #222222;
+  --text-primary: #efefef; --text-secondary: #9c9c9c; --text-tertiary: #7a7a7a;
+  --gridline: #303030; --axis: #474747; --hairline: rgba(255,255,255,0.10);
+  --c-gl: #338ced; --c-vk: #e76624; --c-dx: #00a888;
+  --up: #53c556; --down: #eb6263; --badge-bg: #262626;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.35);
+  --bin0: #1b64be; --bin1: #338ced; --bin2: #6aabf1; --bin3: #9dc8f7; --bin4: #cce3fd;
+  --ink0: #ffffff; --ink1: #0b0b0b; --ink2: #0b0b0b; --ink3: #0b0b0b; --ink4: #0b0b0b;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { background: var(--page); color: var(--text-primary); font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif; font-size: 14px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+a { color: var(--c-gl); }
+code { font-family: ui-monospace, SFMono-Regular, Consolas, "Cascadia Mono", monospace; font-size: 11.5px; background: var(--badge-bg); padding: 1px 5px; border-radius: 4px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 28px 24px 56px; }
+header.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.brandline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.brandline h1 { font-size: 22px; font-weight: 650; margin: 0; letter-spacing: -.01em; }
+.badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--badge-bg); color: var(--text-secondary); border: 1px solid var(--hairline); }
+.badge .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--c-vk); }
+.subtitle { color: var(--text-secondary); font-size: 13px; margin: 4px 0 0; }
+.top-actions { display: flex; gap: 8px; }
+.btn { border: 1px solid var(--hairline); background: var(--surface-1); color: var(--text-secondary); border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 12.5px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+.btn:hover { color: var(--text-primary); }
+nav.toc { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; margin: 0 0 16px; }
+nav.toc a { color: var(--text-secondary); text-decoration: none; }
+nav.toc a:hover { color: var(--text-primary); text-decoration: underline; }
+.card { background: var(--surface-1); border: 1px solid var(--hairline); border-radius: 12px; box-shadow: var(--shadow); padding: 20px 22px; margin-bottom: 16px; }
+.card h2 { font-size: 15.5px; font-weight: 650; margin: 0 0 2px; letter-spacing: -.005em; }
+.card .desc { color: var(--text-secondary); font-size: 12.5px; margin: 0 0 14px; }
+.section-h { font-size: 15.5px; margin: 22px 2px 10px; font-weight: 650; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; color: var(--text-secondary); margin: 0 0 12px; }
+.legend .item { display: inline-flex; align-items: center; gap: 7px; }
+.legend .sw { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+.legend .ln { width: 18px; height: 0; border-top: 2px solid; border-radius: 2px; display: inline-block; }
+.hero-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 720px) { .hero-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tile { background: var(--surface-1); border: 1px solid var(--hairline); border-radius: 12px; box-shadow: var(--shadow); padding: 16px 18px 14px; }
+.tile-warn { border-style: dashed; }
+.tile .t-top { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); font-weight: 600; }
+.tile .t-top .sw { width: 10px; height: 10px; border-radius: 3px; }
+.tile .t-top .scene { font-weight: 500; color: var(--text-tertiary); margin-left: auto; font-size: 12px; }
+.tile .t-val { display: flex; align-items: baseline; gap: 6px; margin-top: 6px; }
+.tile .t-val .num { font-size: 38px; font-weight: 650; letter-spacing: -.02em; line-height: 1.05; }
+.tile .t-val .unit { font-size: 13px; color: var(--text-secondary); font-weight: 600; }
+.tile .t-sub { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+.chart { position: relative; width: 100%; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart .ax-label { font-size: 11.5px; fill: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.chart .ax-title { font-size: 11.5px; fill: var(--text-tertiary); }
+.chart .gridline { stroke: var(--gridline); stroke-width: 1; shape-rendering: crispEdges; }
+.chart .axisline { stroke: var(--axis); stroke-width: 1; shape-rendering: crispEdges; }
+.chart .rowlabel { font-size: 12.5px; fill: var(--text-primary); font-weight: 600; }
+.chart .sublabel { font-size: 11.5px; fill: var(--text-secondary); }
+.chart .taglabel { font-size: 11.5px; fill: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.chart .valuelabel { font-size: 11.5px; fill: var(--text-primary); font-weight: 600; font-variant-numeric: tabular-nums; }
+.chart .hit { fill: transparent; cursor: default; outline: none; }
+.chart .hit:focus-visible { stroke: var(--text-primary); stroke-width: 1.5; }
+.chart .crosshair { stroke: var(--text-tertiary); stroke-width: 1; opacity: 0; pointer-events: none; }
+.chart .enddot { stroke: var(--surface-1); stroke-width: 2; }
+.chart .endlabel { font-size: 12px; font-weight: 650; fill: var(--text-primary); }
+.chart .endlabel-sub { font-size: 11px; fill: var(--text-secondary); }
+.chart .ann { font-size: 11.5px; fill: var(--text-secondary); }
+.chart .ann-line { stroke: var(--axis); stroke-width: 1; }
+.share { width: 100%; }
+.share .row { display: grid; grid-template-columns: 150px 1fr 84px; align-items: center; gap: 10px; margin-bottom: 10px; }
+.share .row:last-child { margin-bottom: 0; }
+.share .rlabel { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.share .rlabel .sw { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.share .stack { display: flex; height: 28px; width: 100%; }
+.share .seg { height: 28px; border-radius: 4px; display: flex; align-items: center; padding: 0 7px; font-size: 11.5px; font-weight: 650; overflow: hidden; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: default; outline: none; }
+.share .seg + .seg { margin-left: 2px; }
+.share .seg:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 1px; }
+.share .rside { font-size: 11.5px; color: var(--text-secondary); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dt-sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
+details.tv { margin-top: 12px; border-top: 1px solid var(--gridline); padding-top: 10px; }
+details.tv summary { cursor: pointer; font-size: 12.5px; color: var(--text-secondary); user-select: none; }
+details.tv summary:hover { color: var(--text-primary); }
+.tbl-wrap { overflow-x: auto; margin-top: 10px; }
+table.data-table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+table.data-table th, table.data-table td { padding: 7px 10px; border-bottom: 1px solid var(--gridline); text-align: left; white-space: nowrap; }
+table.data-table thead th { font-weight: 600; color: var(--text-secondary); font-size: 11.5px; vertical-align: bottom; border-bottom: 1px solid var(--axis); }
+table.data-table td.num, table.data-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+table.data-table tbody th { font-weight: 600; }
+table.data-table tbody tr:hover { background: var(--surface-2); }
+.th-unit { display: block; font-weight: 500; color: var(--text-tertiary); font-size: 10.5px; }
+.swatch { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 7px; vertical-align: -1px; }
+.muted { color: var(--text-tertiary); }
+.delta.up { color: var(--up); }
+.delta.down { color: var(--down); }
+.delta.flat { color: var(--text-tertiary); }
+.insights { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+.insight { background: var(--surface-1); border: 1px solid var(--hairline); border-radius: 12px; box-shadow: var(--shadow); padding: 16px 18px; }
+.insight h3 { font-size: 13.5px; font-weight: 650; margin: 0 0 4px; display: flex; align-items: center; gap: 8px; }
+.insight h3 .swatch { flex: none; margin-right: 0 !important; }
+.insight p { margin: 0; font-size: 12.5px; color: var(--text-secondary); }
+.insight .big { font-size: 21px; font-weight: 650; letter-spacing: -.01em; margin: 2px 0 0; }
+.insight .big small { font-size: 12px; font-weight: 500; color: var(--text-secondary); letter-spacing: 0; }
+.insight .big-label { font-size: 11.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.caveats { font-size: 12.5px; color: var(--text-secondary); margin: 0; padding-left: 18px; }
+.caveats li { margin-bottom: 5px; }
+footer { color: var(--text-tertiary); font-size: 11.5px; margin-top: 18px; text-align: center; }
+#tip { position: fixed; z-index: 50; pointer-events: none; opacity: 0; transition: opacity .08s; max-width: 320px; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--hairline); border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.16); padding: 9px 11px; font-size: 12px; line-height: 1.45; }
+#tip .tp-title { font-weight: 650; margin-bottom: 4px; font-size: 12px; }
+#tip .tp-row { display: flex; align-items: center; gap: 7px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#tip .tp-key { width: 14px; height: 0; border-top: 2px solid; border-radius: 1px; flex: none; }
+#tip .tp-sw { width: 9px; height: 9px; border-radius: 2px; flex: none; }
+#tip .tp-name { color: var(--text-secondary); }
+#tip .tp-val { font-weight: 650; margin-left: auto; padding-left: 12px; }
+#tip .tp-note { color: var(--text-tertiary); margin-top: 3px; font-size: 11px; }
+@media (max-width: 640px) {
+  .wrap { padding: 16px 12px 40px; }
+  .share .row { grid-template-columns: 104px 1fr 64px; }
+  .share .seg { padding: 0 4px; font-size: 10.5px; }
+}
+@media print {
+  .top-actions, nav.toc { display: none; }
+  .card, .tile, .insight { box-shadow: none; break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="brandline">
+        <h1>MuoniumPlayer 渲染性能对比</h1>
+        <span class="badge"><span class="dot"></span>2.8.1+ 性能优化</span>
+      </div>
+      <p class="subtitle">Minecraft 26.3 Fabric · OpenGL / Vulkan / DX12 · GTX 1650 · 6 段 CapFrameX 采集，每段 30 秒 · 全部原始数据随仓库公开</p>
+    </div>
+    <div class="top-actions">
+      <button class="btn" id="themeBtn" type="button" title="切换明暗主题">切换主题</button>
+    </div>
+  </header>
+  <nav class="toc" aria-label="目录">
+    <a href="#avg">平均帧率</a><a href="#low">1% Low</a><a href="#ft">帧时间分位数</a><a href="#dist">帧时间分布</a><a href="#timeline">时间线</a><a href="#dx12">DX12 分段</a><a href="#latency">延迟与负载</a><a href="#insights">关键结论</a><a href="#tables">完整数据表</a><a href="#notes">口径</a><a href="#index">采集索引</a>
+  </nav>
+
+  <section class="hero-grid" aria-label="平均帧率概览">
+<!--@HERO-->
+  </section>
+
+  <div style="height:16px"></div>
+
+  <section class="card" id="avg">
+    <h2>平均帧率</h2>
+    <p class="desc">30 秒内的平均帧率，越高越好。全功能场景三后端同场比较；仅HUD 场景 OpenGL 与 Vulkan 成对比较。DX12 未标注场景的采集单独列在最后（虚线框 / 斜线区分），不参与全功能对比。</p>
+    <div class="legend" aria-label="图例">
+      <span class="item"><span class="sw" style="background:var(--c-gl)"></span>OpenGL</span>
+      <span class="item"><span class="sw" style="background:var(--c-vk)"></span>Vulkan</span>
+      <span class="item"><span class="sw" style="background:var(--c-dx)"></span>DX12</span>
+    </div>
+    <div id="fpsChart" class="chart" role="img" aria-label="平均帧率分组条形图"></div>
+  </section>
+
+  <section class="card" id="low">
+    <h2>1% Low：尾部卡顿</h2>
+    <p class="desc">取帧率最低的 1% 帧求平均，越高说明卡顿越少。全功能场景 DX12 的 1% Low 高于 OpenGL，平均帧率却与 OpenGL 基本持平——两家的短板不一样。</p>
+    <div class="legend" aria-label="图例">
+      <span class="item"><span class="sw" style="background:var(--c-gl)"></span>OpenGL</span>
+      <span class="item"><span class="sw" style="background:var(--c-vk)"></span>Vulkan</span>
+      <span class="item"><span class="sw" style="background:var(--c-dx)"></span>DX12</span>
+    </div>
+    <div id="lowChart" class="chart" role="img" aria-label="1% Low 分组条形图"></div>
+  </section>
+
+  <section class="card" id="ft">
+    <h2>帧时间分位数：越低越好</h2>
+    <p class="desc">P50 / P95 / P99 / P99.9 表示有 50% / 95% / 99% / 99.9% 的帧比它更快。柱子越短，慢帧越少。P99.9 只看最慢的约 10 帧，受孤立长帧影响大。</p>
+    <div class="legend" aria-label="图例">
+      <span class="item"><span class="sw" style="background:var(--c-gl)"></span>OpenGL</span>
+      <span class="item"><span class="sw" style="background:var(--c-vk)"></span>Vulkan</span>
+      <span class="item"><span class="sw" style="background:var(--c-dx)"></span>DX12</span>
+    </div>
+    <div id="ftChart" class="chart" role="img" aria-label="帧时间分位数分组条形图"></div>
+    <details class="tv"><summary>查看对应数据表</summary><div class="tbl-wrap"><!--@TABLE_FT--></div></details>
+  </section>
+
+  <section class="card" id="dist">
+    <h2>帧时间分布：每一帧落在哪个区间</h2>
+    <p class="desc">把每段采集的全部帧按帧时间分桶，数字是该桶占全部帧的比例。颜色越深表示帧时间越长（越慢）。16.7 ms 对应 60 FPS。</p>
+    <div id="distChart" class="share" role="img" aria-label="帧时间区间分布堆叠条形图"></div>
+    <div class="legend" id="distLegend" style="margin-top:12px"></div>
+    <details class="tv"><summary>查看对应数据表</summary><div class="tbl-wrap"><!--@TABLE_DIST--></div></details>
+  </section>
+
+  <section class="card" id="timeline">
+    <h2>帧率随时间变化（0.5 秒分桶）</h2>
+    <p class="desc">六段采集的半秒平均帧率，纵轴统一为 0–900 FPS。OpenGL 与 Vulkan 各含两段：左为仅HUD，右为全功能。DX12 全功能是一段稳定曲线；DX12 未标注场景在 13.3 秒处出现 160.9 ms 长帧，之后帧率从约 370 跌到约 185 FPS 并持续到最后。</p>
+    <div class="legend" aria-label="图例">
+      <span class="item"><span class="ln" style="border-color:var(--c-gl)"></span>OpenGL</span>
+      <span class="item"><span class="ln" style="border-color:var(--c-vk)"></span>Vulkan</span>
+      <span class="item"><span class="ln" style="border-color:var(--c-dx)"></span>DX12</span>
+    </div>
+    <div id="tlChart" class="chart" role="img" aria-label="帧率随时间变化折线图"></div>
+  </section>
+
+  <section class="card" id="dx12">
+    <h2>DX12 两次采集对照</h2>
+    <p class="desc">18:21 的 DX12 全功能采集没有长帧、全程平稳；18:45 的 DX12 未标注采集在第 4080 帧（13.300 s）出现 160.9 ms 长帧（该帧 CpuActive 160.66 ms，GpuActive 5.78 ms），之后降到约 174 FPS 并持续到最后 41% 的时长。采集数据无法判断是负载变化还是实现问题，因此未标注场景只作单独展示。</p>
+    <div class="tbl-wrap" style="margin-top:0"><!--@TABLE_DX--></div>
+  </section>
+
+  <section class="card" id="latency">
+    <h2>延迟与负载构成</h2>
+    <p class="desc">平均帧率之外，PresentMon 还记录了每帧在 Present API 内的耗时（MsInPresentAPI）、显示变化间隔（MsBetweenDisplayChange）、GPU/CPU 活动时间（GpuActive / CpuActive）。这些是 30 秒平均值，用来解释帧率差异出在哪一侧。</p>
+    <div class="tbl-wrap" style="margin-top:0"><!--@TABLE_API--></div>
+    <p class="desc" style="margin:10px 0 0">说明：Vulkan 的 CpuActive 平均最低（全功能 1.70 ms），但 MsInPresentAPI 最高（约 0.61 ms，OpenGL 约 0.31 ms，DX12 约 0.30 ms）；DX12 未标注那次采集的 GpuActive 与 CpuActive 都是全部六段中最高。</p>
+  </section>
+
+  <h2 class="section-h" id="insights">关键结论</h2>
+  <section class="insights">
+<!--@INSIGHTS-->
+  </section>
+
+  <section class="card" id="tables" style="margin-top:16px">
+    <h2>完整数据表</h2>
+    <p class="desc">全部 6 段采集的原始指标（上），以及两两对比的百分比变化（下）。Δ = 现值相对参照值的变化：绿色 = 更好，红色 = 更差（帧率类越高越好，帧时间类越低越好）。</p>
+    <div class="tbl-wrap"><!--@TABLE_MAIN--></div>
+    <div class="tbl-wrap" style="margin-top:14px"><!--@TABLE_DELTA--></div>
+  </section>
+
+  <section class="card" id="notes">
+    <h2>数据口径与注意事项</h2>
+    <ul class="caveats">
+      <li><strong>测量内容</strong>：每段都是 Minecraft 26.3 Fabric 客户端运行 MuoniumPlayer 2.8.1+，用 CapFrameX 记录 PresentMon 的 <code>MsBetweenPresents</code> 帧时间，每段 30 秒。这不是项目文档里 <code>renderFrame</code> 探针口径（每场景 2,000 帧），数字不能与那些报告直接比较。</li>
+      <li><strong>场景标注来自采集备注</strong>：<code>GL 仅HUD</code>、<code>GL全功能</code>、<code>DX12 全功能</code>、<code>VULKAN 仅 HUD</code>、<code>VULKAN 全功能</code>、<code>DX12</code>。最后一条备注只有 <code>DX12</code>，未写场景，因此不并入全功能对比。</li>
+      <li><strong>非同时采集、每段只采一次</strong>：六段依次在 18:18、18:19、18:21、18:37、18:40、18:45 采集。CPU 温度传感器多段读到 80–100 °C，帧率波动可能受降频或后台负载影响，不能当作严格 A/B。</li>
+      <li><strong>渲染分辨率未记录</strong>：CapFrameX 的 <code>ResolutionInfo</code> 为空；同步间隔均为 0、允许撕裂，与无垂直同步一致。</li>
+      <li><strong>1% Low 定义</strong>：帧率最低的 1% 帧的算术平均（帧率降序前 1% 的平均），0.1% Low 同理。</li>
+      <li><strong>帧时间分位数</strong>：升序第 ⌈N×p⌉ 项，全部帧保留、不剔除异常值。</li>
+      <li><strong>可复核</strong>：原始 CapFrameX JSON 与逐帧 CSV 都在本仓库 <code>data/</code> 下；<code>node src/build.mjs</code> 从原始 JSON 重新计算全部指标，<code>node src/render.mjs</code> 重新生成本页。</li>
+    </ul>
+  </section>
+
+  <section class="card" id="index">
+    <h2>采集索引与原始文件</h2>
+    <p class="desc">点击可直接下载/查看原始 CapFrameX JSON 与逐帧 CSV（帧序号、时间、帧时间、GPU/CPU 活动、Present API）。</p>
+    <div class="tbl-wrap" style="margin-top:0"><!--@TABLE_INDEX--></div>
+  </section>
+
+  <footer>数据源：CapFrameX 采集 · 6 份 JSON · 页面生成于 <!--@BUILD_STAMP--></footer>
+</div>
+<div id="tip" role="tooltip"></div>
+<script>
+const STATS = <!--@DATA_JSON-->;
+const C = Object.fromEntries(STATS.captures.map(c => [c.key, c]));
+const NS = 'http://www.w3.org/2000/svg';
+const S = (tag, attrs, text) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs || {})) { if (k === 'text') n.textContent = text; else if (v !== undefined && v !== null) n.setAttribute(k, v); } if (text != null) n.textContent = text; return n; };
+const html = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+const cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const $ = id => document.getElementById(id);
+const tip = $('tip');
+function showTip(x, y, title, rows, note) {
+  tip.replaceChildren();
+  tip.append(html('div', 'tp-title', title));
+  for (const r of rows) {
+    const row = html('div', 'tp-row');
+    const key = html('span', r.kind === 'sw' ? 'tp-sw' : 'tp-key');
+    if (r.kind === 'sw') key.style.background = r.color; else key.style.borderColor = r.color;
+    row.append(key, html('span', 'tp-name', r.name), html('span', 'tp-val', r.value));
+    tip.append(row);
+  }
+  if (note) tip.append(html('div', 'tp-note', note));
+  tip.style.opacity = '1';
+  const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
+  let left = x + pad, top = y + pad;
+  if (left + w > innerWidth - 8) left = x - w - pad;
+  if (top + h > innerHeight - 8) top = y - h - pad;
+  tip.style.left = Math.max(8, left) + 'px'; tip.style.top = Math.max(8, top) + 'px';
+}
+const hideTip = () => { tip.style.opacity = '0'; };
+const fmtIntJS = n => n.toLocaleString('en-US');
+
+// ---------------------------------------------------------------- 横向分组条形图
+function groupedBars(container, groups, opts) {
+  const W = 1000, LEFT = 210, RIGHT = 128, TOP = 24, GROUP_GAP = 20, ROW_H = 28, BAR_H = 14;
+  let y = TOP; const layout = [];
+  for (const g of groups) { layout.push({ g, y }); y += (g.sub ? 34 : 22) + g.rows.length * ROW_H + GROUP_GAP; }
+  const H = y - GROUP_GAP + 40;
+  const plotX = LEFT, plotW = W - LEFT - RIGHT;
+  const x = v => plotX + Math.min(1, v / opts.max) * plotW;
+  const svg = S('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img' });
+  for (const t of opts.ticks) {
+    const gx = x(t);
+    svg.append(S('line', { x1: gx, x2: gx, y1: TOP, y2: H - 30, class: t === 0 ? 'axisline' : 'gridline' }));
+    svg.append(S('text', { x: gx, y: H - 12, class: 'ax-label', 'text-anchor': 'middle' }, String(t)));
+  }
+  svg.append(S('text', { x: plotX + plotW, y: 10, class: 'ax-title', 'text-anchor': 'end' }, opts.unitTitle));
+  for (const { g, y: gy } of layout) {
+    svg.append(S('text', { x: 0, y: gy + 13, class: 'rowlabel' }, g.title));
+    if (g.sub) svg.append(S('text', { x: 0, y: gy + 29, class: 'sublabel' }, g.sub));
+    const y0 = gy + (g.sub ? 34 : 22);
+    g.rows.forEach((r, i) => {
+      const by = y0 + i * ROW_H + (ROW_H - BAR_H) / 2;
+      const w = Math.max(2, x(r.value) - plotX);
+      const fill = cssVar('--c-' + r.series);
+      const name = r.name || STATS.captures.find(s => s.key === r.key).short;
+      if (r.tag) svg.append(S('text', { x: plotX - 10, y: by + BAR_H - 2.5, 'text-anchor': 'end', class: 'taglabel' }, r.tag));
+      const rr = Math.min(4, w / 2);
+      const d = 'M' + plotX + ',' + by + ' H' + (plotX + w - rr) + ' Q' + (plotX + w) + ',' + by + ' ' + (plotX + w) + ',' + (by + rr) + ' V' + (by + BAR_H - rr) + ' Q' + (plotX + w) + ',' + (by + BAR_H) + ' ' + (plotX + w - rr) + ',' + (by + BAR_H) + ' H' + plotX + ' Z';
+      const bar = S('path', { d, fill, class: 'bar' });
+      if (r.warn) bar.setAttribute('stroke-dasharray', '3 2');
+      const label = S('text', { x: plotX + w + 7, y: by + BAR_H - 2.5, class: 'valuelabel' }, r.value.toFixed(opts.digits) + (opts.suffix || ''));
+      const nm = r.tag ? name + ' · ' + r.tag : name;
+      const hit = S('rect', { x: plotX - 4, y: by - 8, width: plotW + RIGHT + 4, height: BAR_H + 16, class: 'hit', tabindex: '0', 'aria-label': g.title + ' ' + nm + ' ' + r.value.toFixed(opts.digits) + ' ' + opts.unit });
+      const show = ev => showTip(ev.clientX, ev.clientY, g.title, [{ kind: 'sw', color: fill, name: nm, value: r.value.toFixed(opts.digits) + ' ' + opts.unit }], r.note || null);
+      hit.addEventListener('pointermove', show); hit.addEventListener('pointerleave', hideTip);
+      hit.addEventListener('focus', show); hit.addEventListener('blur', hideTip);
+      svg.append(bar, label, hit);
+    });
+  }
+  container.replaceChildren(svg);
+}
+
+// ---------------------------------------------------------------- 堆叠占比条
+function shareBars(container, legendEl, rows, bins) {
+  container.replaceChildren();
+  for (const r of rows) {
+    const row = html('div', 'row');
+    const lbl = html('div', 'rlabel');
+    const sw = html('span', 'sw'); sw.style.background = cssVar('--c-' + r.series);
+    lbl.append(sw, r.title);
+    const stack = html('div', 'stack');
+    r.bins.forEach((b, i) => {
+      if (b.count === 0) return;
+      const seg = html('div', 'seg');
+      seg.style.flex = b.share + ' 1 0';
+      seg.style.minWidth = '2px';
+      seg.style.background = cssVar('--bin' + i); seg.style.color = cssVar('--ink' + i);
+      if (b.share >= 5) seg.textContent = b.share.toFixed(b.share >= 10 ? 0 : 1) + '%';
+      seg.tabIndex = 0;
+      seg.setAttribute('aria-label', r.title + ' 帧时间 ' + b.name + ' ' + b.count + ' 帧，占 ' + b.share + '%');
+      const show = ev => showTip(ev.clientX, ev.clientY, r.title, [{ kind: 'sw', color: cssVar('--bin' + i), name: '帧时间 ' + b.name + '（' + b.sub + '）', value: fmtIntJS(b.count) + ' 帧 · ' + b.share.toFixed(2) + '%' }], '共 ' + fmtIntJS(r.frames) + ' 帧');
+      seg.addEventListener('pointermove', show); seg.addEventListener('pointerleave', hideTip);
+      seg.addEventListener('focus', show); seg.addEventListener('blur', hideTip);
+      stack.append(seg);
+    });
+    const tail = r.bins[3].share + r.bins[4].share;
+    const side = html('div', 'rside', '>8 ms ' + tail.toFixed(tail >= 1 ? 1 : 2) + '%');
+    row.append(lbl, stack, side);
+    container.append(row);
+  }
+  if (legendEl) {
+    legendEl.replaceChildren();
+    bins.forEach((b, i) => {
+      const item = html('span', 'item');
+      const sw = html('span', 'sw'); sw.style.background = cssVar('--bin' + i);
+      item.append(sw, '帧时间 ' + b.name + ' · ' + b.sub);
+      legendEl.append(item);
+    });
+  }
+}
+
+// ---------------------------------------------------------------- 折线图（每行一个后端，含若干 30 s 段）
+function timelineChart(container, rows) {
+  const W = 1000, ROW_H = 118, PAD_L = 48, PAD_R = 92, PAD_T = 26, PAD_B = 20, GAP = 26, SEG_GAP = 40;
+  const H = PAD_T + rows.length * ROW_H + (rows.length - 1) * GAP + PAD_B;
+  const plotW = W - PAD_L - PAD_R;
+  const segCount = rows[0].segments.length;
+  const segW = (plotW - SEG_GAP * (segCount - 1)) / segCount;
+  const maxY = 900, yTicks = [0, 300, 600, 900];
+  const dt = 0.5;
+  const segX0 = s => PAD_L + s * (segW + SEG_GAP);
+  const xAt = (s, i) => { const n = rows[0].segments[s].timeline.length; return segX0(s) + (i / (n - 1)) * segW; };
+  const svg = S('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img' });
+  const layout = [];
+  rows.forEach((c, ci) => {
+    const top = PAD_T + ci * (ROW_H + GAP); const ph = ROW_H - 14;
+    layout.push({ c, top, ph });
+    const y = v => top + ph - Math.min(v, maxY) / maxY * ph;
+    for (const t of yTicks) svg.append(S('line', { x1: PAD_L, x2: PAD_L + plotW, y1: y(t), y2: y(t), class: t === 0 ? 'axisline' : 'gridline' }));
+    const tickVals = ci === 0 ? yTicks : [0, 450, 900];
+    for (const t of tickVals) svg.append(S('text', { x: PAD_L - 7, y: y(t) + 4, 'text-anchor': 'end', class: 'ax-label' }, String(t)));
+    const col = cssVar('--c-' + c.series);
+    svg.append(S('rect', { x: PAD_L, y: top - 16, width: 9, height: 9, rx: 2, fill: col }));
+    svg.append(S('text', { x: PAD_L + 14, y: top - 8, class: 'rowlabel' }, c.label));
+    c.segments.forEach((seg, si) => {
+      const n = seg.timeline.length;
+      svg.append(S('text', { x: segX0(si) + 4, y: top + 11, class: 'ann' }, seg.name));
+      if (ci === rows.length - 1) {
+        for (let s = 0; s <= 30; s += 5) {
+          const tx = xAt(si, s * 2 - 0.5);
+          const anchor = (si < segCount - 1 && s >= 25) ? 'end' : (si > 0 && s === 0) ? 'start' : 'middle';
+          svg.append(S('text', { x: anchor === 'end' ? tx + 10 : anchor === 'start' ? tx + 4 : tx, y: H - 4, 'text-anchor': anchor, class: 'ax-label' }, s + ' s'));
+        }
+      }
+      const pts = seg.timeline.map((b, i) => [xAt(si, i), y(b.fps)]);
+      const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+      svg.append(S('path', { d, fill: 'none', stroke: col, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+      const last = seg.timeline[n - 1];
+      svg.append(S('circle', { cx: xAt(si, n - 1), cy: y(last.fps), r: 4, fill: col, class: 'enddot' }));
+      if (si === c.segments.length - 1) {
+        svg.append(S('text', { x: xAt(si, n - 1) + 10, y: y(last.fps) + 1, class: 'endlabel' }, last.fps.toFixed(0)));
+        svg.append(S('text', { x: xAt(si, n - 1) + 10, y: y(last.fps) + 15, class: 'endlabel-sub' }, 'FPS 末段'));
+      }
+      if (seg.annotate) {
+        const ai = seg.annotate.i; const ax = xAt(si, ai), ay = y(seg.timeline[ai].fps);
+        svg.append(S('circle', { cx: ax, cy: ay, r: 3.5, fill: col, stroke: cssVar('--surface-1'), 'stroke-width': 2 }));
+        const tx = segX0(si) + segW - 4, ty = top + 11;
+        svg.append(S('line', { x1: ax, x2: tx - 4, y1: ay - 4, y2: ty + 4, class: 'ann-line' }));
+        svg.append(S('text', { x: tx, y: ty, 'text-anchor': 'end', class: 'ann' }, seg.annotate.text));
+      }
+    });
+  });
+  const cross = S('rect', { x: 0, y: PAD_T - 8, width: 1.5, height: H - PAD_B - PAD_T + 8, class: 'crosshair' });
+  svg.append(cross);
+  const dots = rows.map((c, ci) => { const { top, ph } = layout[ci]; const y = v => top + ph - Math.min(v, maxY) / maxY * ph; const dot = S('circle', { r: 4, fill: cssVar('--c-' + c.series), stroke: cssVar('--surface-1'), 'stroke-width': 2, opacity: 0, 'pointer-events': 'none' }); svg.append(dot); return { dot, y, c }; });
+  const hit = S('rect', { x: PAD_L - 8, y: PAD_T - 8, width: plotW + 16, height: H - PAD_B - PAD_T + 16, class: 'hit', tabindex: '0', 'aria-label': '帧率时间线，左右方向键逐点查看' });
+  let cur = { s: 0, i: 0 };
+  function setPoint(s, i, cx, cy) {
+    s = Math.max(0, Math.min(segCount - 1, s));
+    const n = rows[0].segments[s].timeline.length;
+    i = Math.max(0, Math.min(n - 1, i)); cur = { s, i };
+    const xi = xAt(s, i); cross.setAttribute('x', xi - 0.75); cross.style.opacity = '1';
+    dots.forEach(({ dot, y, c }) => { const b = c.segments[s].timeline[i]; dot.setAttribute('cx', xi); dot.setAttribute('cy', y(b.fps)); dot.style.opacity = '1'; });
+    const trows = rows.map(c => ({ kind: 'sw', color: cssVar('--c-' + c.series), name: c.segments[s].name, value: c.segments[s].timeline[i].fps.toFixed(0) + ' FPS' }));
+    const notes = rows.map(c => c.segments[s].timeline[i].maxMs >= 12 ? c.segments[s].name + ' 该 0.5 s 内最慢一帧 ' + c.segments[s].timeline[i].maxMs + ' ms' : null).filter(Boolean);
+    const rect = svg.getBoundingClientRect(); const sx = rect.width / W;
+    showTip(cx ?? rect.left + xi * sx, cy ?? rect.top + 30, rows[0].segments[s].name + ' · ' + (dt * i).toFixed(1) + '–' + (dt * i + dt).toFixed(1) + ' s', trows, notes.join('；') || null);
+  }
+  hit.addEventListener('pointermove', ev => {
+    const rect = svg.getBoundingClientRect(); const px = (ev.clientX - rect.left) / rect.width * W;
+    const s = Math.max(0, Math.min(segCount - 1, Math.floor((px - PAD_L) / (segW + SEG_GAP))));
+    const n = rows[0].segments[s].timeline.length;
+    setPoint(s, Math.round((px - segX0(s)) / segW * (n - 1)), ev.clientX, ev.clientY);
+  });
+  hit.addEventListener('pointerleave', () => { cross.style.opacity = '0'; dots.forEach(d => d.dot.style.opacity = '0'); hideTip(); });
+  hit.addEventListener('focus', () => setPoint(cur.s, cur.i));
+  hit.addEventListener('blur', () => { cross.style.opacity = '0'; dots.forEach(d => d.dot.style.opacity = '0'); hideTip(); });
+  hit.addEventListener('keydown', ev => {
+    const n = rows[0].segments[cur.s].timeline.length;
+    if (ev.key === 'ArrowRight') { if (cur.i < n - 1) setPoint(cur.s, cur.i + 1); else if (cur.s < segCount - 1) setPoint(cur.s + 1, 0); ev.preventDefault(); }
+    if (ev.key === 'ArrowLeft') { if (cur.i > 0) setPoint(cur.s, cur.i - 1); else if (cur.s > 0) setPoint(cur.s - 1, rows[0].segments[cur.s - 1].timeline.length - 1); ev.preventDefault(); }
+  });
+  svg.append(hit);
+  container.replaceChildren(svg);
+}
+
+// ---------------------------------------------------------------- 绘制全部图表
+function renderAll() {
+  const bar = (key, field) => ({ series: C[key].series, key, value: C[key][field], name: C[key].short, warn: C[key].scene == null });
+  groupedBars($('fpsChart'), [
+    { title: '全功能', sub: '同场三后端对比', rows: [bar('vk-full', 'avgFps'), bar('gl-full', 'avgFps'), bar('dx-full', 'avgFps')] },
+    { title: '仅HUD', sub: 'OpenGL / Vulkan', rows: [bar('vk-hud', 'avgFps'), bar('gl-hud', 'avgFps')] },
+    { title: 'DX12 未标注', sub: '采集备注未写场景，不参与对比', rows: [bar('dx12', 'avgFps')] },
+  ], { max: 600, ticks: [0, 100, 200, 300, 400, 500, 600], digits: 1, unit: 'FPS', unitTitle: '平均帧率 (FPS)' });
+
+  groupedBars($('lowChart'), [
+    { title: '全功能', sub: '帧率最低 1% 帧的平均', rows: [bar('vk-full', 'low1'), bar('dx-full', 'low1'), bar('gl-full', 'low1')] },
+    { title: '仅HUD', sub: '帧率最低 1% 帧的平均', rows: [bar('vk-hud', 'low1'), bar('gl-hud', 'low1')] },
+    { title: 'DX12 未标注', sub: '采集备注未写场景，不参与对比', rows: [bar('dx12', 'low1')] },
+  ], { max: 240, ticks: [0, 40, 80, 120, 160, 200, 240], digits: 1, unit: 'FPS', unitTitle: '1% Low (FPS)' });
+
+  const ft = c => [{ series: c.series, value: c.p50, tag: 'P50', name: c.short }, { series: c.series, value: c.p95, tag: 'P95', name: c.short }, { series: c.series, value: c.p99, tag: 'P99', name: c.short }, { series: c.series, value: c.p999, tag: 'P99.9', name: c.short }];
+  groupedBars($('ftChart'), STATS.captures.map(c => ({ title: c.short, sub: c.scene ? '采集备注：' + c.comment : '采集备注未写场景', rows: ft(c) })),
+    { max: 18, ticks: [0, 3, 6, 9, 12, 15, 18], digits: 2, unit: 'ms', unitTitle: '帧时间 (ms)' });
+
+  shareBars($('distChart'), $('distLegend'),
+    STATS.captures.map(c => ({ title: c.short, series: c.series, frames: c.frames, bins: c.bins })),
+    STATS.captures[0].bins.map(b => ({ name: b.name, sub: b.sub })));
+
+  timelineChart($('tlChart'), [
+    { series: 'gl', label: 'OpenGL', segments: [
+      { name: '仅HUD', timeline: C['gl-hud'].timeline },
+      { name: '全功能', timeline: C['gl-full'].timeline },
+    ] },
+    { series: 'vk', label: 'Vulkan', segments: [
+      { name: '仅HUD', timeline: C['vk-hud'].timeline },
+      { name: '全功能', timeline: C['vk-full'].timeline },
+    ] },
+    { series: 'dx', label: 'DX12', segments: [
+      { name: '全功能（18:21）', timeline: C['dx-full'].timeline },
+      { name: '未标注（18:45）', timeline: C['dx12'].timeline, annotate: { i: 26, text: '13.3 s 出现 160.9 ms 长帧，之后降至约 185 FPS' } },
+    ] },
+  ]);
+}
+
+const btn = $('themeBtn');
+const isDark = () => { const t = document.documentElement.getAttribute('data-theme'); return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
+btn.addEventListener('click', () => { document.documentElement.setAttribute('data-theme', isDark() ? 'light' : 'dark'); renderAll(); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (!document.documentElement.getAttribute('data-theme')) renderAll(); });
+renderAll();
+</script>
+</body>
+</html>
