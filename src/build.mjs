@@ -44,7 +44,7 @@ const readCapture = name => JSON.parse(fs.readFileSync(path.join(RAW_DIR, name),
 
 fs.mkdirSync(CSV_DIR, { recursive: true });
 
-const out = { generatedAt: new Date().toISOString(), captures: [] };
+const out = { captures: [] };
 
 for (const meta of CAPTURES) {
   const d = readCapture(meta.file);
@@ -216,5 +216,7 @@ out.insights = {
 
 function pctStr(v) { return (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(1) + '%'; }
 
+// 数据构建时间：只在这里取一次，render.mjs 直接复用，保证重复运行输出逐字节一致（CI 会比对 git diff）
+out.builtAt = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 fs.writeFileSync(OUT_FILE, JSON.stringify(out));
 console.log(`\n已生成 ${path.relative(ROOT, OUT_FILE)} 与 ${CAPTURES.length} 份逐帧 CSV`);

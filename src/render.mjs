@@ -15,8 +15,8 @@ const pctStr = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(1
 const fmtInt = n => n.toLocaleString('en-US');
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const sw = series => `<span class="swatch" style="background:var(--c-${series})"></span>`;
-const now = new Date();
-const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+// 构建时间取数据生成时刻（src/build.mjs 写入），不再每次 render 时取当前时间，保证输出可复现
+const stamp = stats.builtAt;
 
 // 顶部大数字卡片：全功能场景三后端 + 仅HUD 两后端（DX12 未标注场景不混入对比卡）
 const HERO = [
