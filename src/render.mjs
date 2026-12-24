@@ -145,37 +145,12 @@ const tableIndex = (() => {
 })();
 
 // 关键结论（数字全部由数据生成）
-const glFull = C['gl-full'], vkFull = C['vk-full'], dxFull = C['dx-full'], dxLate = C['dx12'];
-const p99Drop = (a, b) => ((a.p99 - b.p99) / a.p99 * 100).toFixed(1);
+const ins = stats.insights;
 const insights = [
-  {
-    color: 'var(--c-vk)',
-    title: '全功能：Vulkan 第一，OpenGL 与 DX12 基本打平',
-    big: `${vkFull.avgFps.toFixed(1)} <small>vs</small> ${glFull.avgFps.toFixed(1)} <small>vs</small> ${dxFull.avgFps.toFixed(1)}`,
-    label: '平均帧率（FPS）· Vulkan · OpenGL · DX12 全功能',
-    body: `Vulkan 平均帧率比 OpenGL ${pctStr(cmp.fullVkVsGl.avgFps)}、比 DX12 ${pctStr(cmp.fullDxVsVk.avgFps)}，1% Low 也最高（${vkFull.low1.toFixed(1)} vs ${dxFull.low1.toFixed(1)} vs ${glFull.low1.toFixed(1)}）。DX12 与 OpenGL 平均只差 ${Math.abs(cmp.fullDxVsGl.avgFps).toFixed(1)}%，但尾部更稳：1% Low ${pctStr(cmp.fullDxVsGl.low1)}、P99 帧时间低 ${p99Drop(glFull, dxFull)}%、最长一帧 ${dxFull.maxMs.toFixed(2)} ms 对比 ${glFull.maxMs.toFixed(2)} ms。`,
-  },
-  {
-    color: 'var(--c-gl)',
-    title: 'DX12 早先那次很稳，晚些那次不是同一回事',
-    big: `316.6 <small>→</small> 231.7 <small>FPS</small>`,
-    label: 'DX12 全功能（18:21）与 DX12 未标注（18:45）',
-    body: `18:21 的 DX12 全功能采集 0 帧超过 16.7 ms，最大帧 ${dxFull.maxMs.toFixed(2)} ms，P99.9 ${dxFull.p999.toFixed(2)} ms；18:45 的未标注采集在 13.3 s 出现 ${dxLate.maxMs.toFixed(1)} ms 长帧（CpuActive ${stats.dx12Phase.hitchCpu} ms、GpuActive ${stats.dx12Phase.hitchGpu} ms）后帧率跌到约 174 FPS 并持续到结束。拿 18:45 那一次当“DX12 的水平”不成立。`,
-  },
-  {
-    color: 'var(--c-dx)',
-    title: 'Vulkan 帧率最高，Present 调用耗时也最长',
-    big: `${vkFull.avgFps.toFixed(1)} <small>FPS · 全功能</small>`,
-    label: '全功能平均帧率 · 最高',
-    body: `Vulkan 的 CpuActive 平均最低（${vkFull.cpuActive.mean.toFixed(2)} ms，OpenGL ${glFull.cpuActive.mean.toFixed(2)}，DX12 ${dxFull.cpuActive.mean.toFixed(2)}），MsBetweenDisplayChange 平均也最短（${vkFull.api.displayChangeMean.toFixed(2)} ms，OpenGL ${glFull.api.displayChangeMean.toFixed(2)}、DX12 ${dxFull.api.displayChangeMean.toFixed(2)} ms），但每帧花在 Present API 里的时间最长（${vkFull.api.inPresentMean.toFixed(3)} ms，OpenGL ${glFull.api.inPresentMean.toFixed(3)}、DX12 ${dxFull.api.inPresentMean.toFixed(3)} ms）。帧率最高不等于每个环节都最短。`,
-  },
-  {
-    color: 'var(--text-tertiary)',
-    title: '这次不是严格 A/B，边界写清楚',
-    big: `${stats.captures.length} <small>段 · 每段 30 s · 各 1 次</small>`,
-    label: '采集条件',
-    body: `五段在 18:18–18:45 之间先后采集，DX12 全功能 18:21 与 Vulkan 两段（18:37 / 18:40）相隔约 16 分钟，期间 CPU 温度均值从约 90 °C 降到 81–86 °C，可能影响结果。DX12 未标注场景只作单独展示，不参与全功能三后端对比；采集分辨率未记录（ResolutionInfo 为空）。`,
-  },
+  { color: 'var(--c-vk)', title: '全功能：Vulkan 第一，OpenGL 与 DX12 基本打平', ...ins.fullRanking },
+  { color: 'var(--c-gl)', title: 'DX12 早先那次很稳，晚些那次不是同一回事', ...ins.dxTwoRuns },
+  { color: 'var(--c-dx)', title: 'Vulkan 帧率最高，Present 调用耗时也最长', ...ins.latencyTradeoff },
+  { color: 'var(--text-tertiary)', title: '这次不是严格 A/B，边界写清楚', ...ins.caveats },
 ];
 const insightsHTML = insights.map(i => `    <div class="insight">
       <h3><span class="swatch" style="background:${i.color};margin-right:0"></span>${i.title}</h3>

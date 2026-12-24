@@ -190,5 +190,31 @@ out.compare = {
   };
 }
 
+// 结论卡片的叙述文字：所有数字都从上面的计算结果取，避免手写后与数据不一致
+out.insights = {
+  fullRanking: {
+    big: `${byKey['vk-full'].avgFps.toFixed(1)} <small>vs</small> ${byKey['gl-full'].avgFps.toFixed(1)} <small>vs</small> ${byKey['dx-full'].avgFps.toFixed(1)}`,
+    label: '平均帧率（FPS）· Vulkan · OpenGL · DX12 全功能',
+    body: `Vulkan 平均帧率比 OpenGL ${pctStr(out.compare.fullVkVsGl.avgFps)}、比 DX12 ${pctStr(out.compare.fullDxVsVk.avgFps)}，1% Low 也最高（${byKey['vk-full'].low1.toFixed(1)} vs ${byKey['dx-full'].low1.toFixed(1)} vs ${byKey['gl-full'].low1.toFixed(1)}）。DX12 与 OpenGL 平均只差 ${Math.abs(out.compare.fullDxVsGl.avgFps).toFixed(1)}%，但尾部更稳：1% Low ${pctStr(out.compare.fullDxVsGl.low1)}、P99 帧时间低 ${((byKey['gl-full'].p99 - byKey['dx-full'].p99) / byKey['gl-full'].p99 * 100).toFixed(1)}%、最长一帧 ${byKey['dx-full'].maxMs.toFixed(2)} ms 对比 ${byKey['gl-full'].maxMs.toFixed(2)} ms。`,
+  },
+  dxTwoRuns: {
+    big: `${byKey['dx-full'].avgFps.toFixed(1)} <small>→</small> ${byKey['dx12'].avgFps.toFixed(1)} <small>FPS</small>`,
+    label: 'DX12 全功能（18:21）与 DX12 未标注（18:45）',
+    body: `18:21 的 DX12 全功能采集 ${byKey['dx-full'].over167} 帧超过 16.7 ms，最大帧 ${byKey['dx-full'].maxMs.toFixed(2)} ms，P99.9 ${byKey['dx-full'].p999.toFixed(2)} ms；18:45 的未标注采集在 ${out.dx12Phase.hitchT.toFixed(1)} s 出现 ${out.dx12Phase.hitchMs.toFixed(1)} ms 长帧（CpuActive ${out.dx12Phase.hitchCpu} ms、GpuActive ${out.dx12Phase.hitchGpu} ms）后帧率跌到约 ${out.dx12Phase.segLow.avgFps.toFixed(0)} FPS 并持续到结束。拿 18:45 那一次当“DX12 的水平”不成立。`,
+  },
+  latencyTradeoff: {
+    big: `${byKey['vk-full'].avgFps.toFixed(1)} <small>FPS · 全功能</small>`,
+    label: '全功能平均帧率 · 最高',
+    body: `Vulkan 的 CpuActive 平均最低（${byKey['vk-full'].cpuActive.mean.toFixed(2)} ms，OpenGL ${byKey['gl-full'].cpuActive.mean.toFixed(2)}，DX12 ${byKey['dx-full'].cpuActive.mean.toFixed(2)}），MsBetweenDisplayChange 平均也最短（${byKey['vk-full'].api.displayChangeMean.toFixed(2)} ms，OpenGL ${byKey['gl-full'].api.displayChangeMean.toFixed(2)}、DX12 ${byKey['dx-full'].api.displayChangeMean.toFixed(2)} ms），但每帧花在 Present API 里的时间最长（${byKey['vk-full'].api.inPresentMean.toFixed(3)} ms，OpenGL ${byKey['gl-full'].api.inPresentMean.toFixed(3)}、DX12 ${byKey['dx-full'].api.inPresentMean.toFixed(3)} ms）。帧率最高不等于每个环节都最短。`,
+  },
+  caveats: {
+    big: `${out.captures.length} <small>段 · 每段 30 s · 各 1 次</small>`,
+    label: '采集条件',
+    body: `六段在 18:18–18:45 之间先后采集，DX12 全功能 18:21 与 Vulkan 两段（18:37 / 18:40）相隔约 16 分钟，期间 CPU 温度均值从约 ${Math.round((byKey['gl-full'].sensor.cpuTempMean + byKey['dx-full'].sensor.cpuTempMean) / 2)} °C 降到 ${Math.round(byKey['vk-hud'].sensor.cpuTempMean)}–${Math.round(byKey['vk-full'].sensor.cpuTempMean)} °C，可能影响结果。DX12 未标注场景只作单独展示，不参与全功能三后端对比；采集分辨率未记录（ResolutionInfo 为空）。`,
+  },
+};
+
+function pctStr(v) { return (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(1) + '%'; }
+
 fs.writeFileSync(OUT_FILE, JSON.stringify(out));
 console.log(`\n已生成 ${path.relative(ROOT, OUT_FILE)} 与 ${CAPTURES.length} 份逐帧 CSV`);
